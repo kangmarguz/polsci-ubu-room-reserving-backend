@@ -19,11 +19,11 @@ export class RequestResponseLoggingInterceptor implements NestInterceptor {
     const request = context.switchToHttp().getRequest<HttpRequest>();
     const route = `${request.method} ${request.originalUrl ?? request.url}`;
 
-    this.logger.log(`in coming request ${route} ${JSON.stringify(this.redactSensitiveData(request.body))}`);
+    this.logger.log(`Incoming Request ${route} ${JSON.stringify(this.redactSensitiveData(request.body))}`);
 
     return next.handle().pipe(
       tap((responseBody: unknown) => {
-        this.logger.log(`out going response ${route} ${JSON.stringify(this.redactSensitiveData(responseBody))}`);
+        this.logger.log(`Outgoing Response ${route} ${JSON.stringify(this.redactSensitiveData(responseBody))}`);
       })
     );
   }

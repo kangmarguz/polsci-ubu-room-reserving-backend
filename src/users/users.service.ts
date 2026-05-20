@@ -2,6 +2,7 @@ import { ConflictException, Injectable, NotFoundException } from "@nestjs/common
 import { Prisma, UserRole as PrismaUserRole } from "@prisma/client";
 import * as bcrypt from "bcryptjs";
 import { PrismaService } from "../prisma/prisma.service";
+import { AuthUser } from "../auth/auth-user";
 import { CreateUserDto } from "./dto/create-user.dto";
 import { UpdateUserDto } from "./dto/update-user.dto";
 import { PublicUser, User } from "./user.entity";
@@ -27,6 +28,19 @@ export class UsersService {
 
   async findByEmailWithPassword(email: string): Promise<User | null> {
     return this.prisma.user.findUnique({ where: { email } });
+  }
+
+  async findActiveAuthUser(id: string): Promise<AuthUser | null> {
+    const user = await this.prisma.user.findFirst({
+      where: { id, isActive: true },
+      select: {
+        id: true,
+        email: true,
+        role: true
+      }
+    });
+
+    return user;
   }
 
   async create(createUserDto: CreateUserDto): Promise<PublicUser> {
