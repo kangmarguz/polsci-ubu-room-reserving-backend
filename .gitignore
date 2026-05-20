@@ -1,0 +1,13 @@
+node_modules/
+dist/
+coverage/
+.env
+prisma/*.db
+prisma/*.db-journal
+npm-debug.log*
+
+.vscode/*
+.agents/*
+
+AGENTS.md
+skills-lock.json
