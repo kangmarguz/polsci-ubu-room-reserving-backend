@@ -4,8 +4,10 @@ import { Room } from "../rooms/room.entity";
 export interface Booking {
   id: string;
   title?: string;
-  startAt: Date;
-  endAt: Date;
+  startDate: Date;
+  endDate: Date;
+  startTime: string;
+  endTime: string;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;

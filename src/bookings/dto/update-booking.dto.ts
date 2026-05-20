@@ -1,4 +1,4 @@
-import { IsBoolean, IsISO8601, IsOptional, IsString, MaxLength } from "class-validator";
+import { IsBoolean, IsDateString, IsOptional, IsString, Matches, MaxLength } from "class-validator";
 
 export class UpdateBookingDto {
   @IsOptional()
@@ -6,12 +6,20 @@ export class UpdateBookingDto {
   roomId?: string;
 
   @IsOptional()
-  @IsISO8601()
-  startAt?: string;
+  @IsDateString()
+  startDate?: string;
 
   @IsOptional()
-  @IsISO8601()
-  endAt?: string;
+  @IsDateString()
+  endDate?: string;
+
+  @IsOptional()
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/)
+  startTime?: string;
+
+  @IsOptional()
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/)
+  endTime?: string;
 
   @IsOptional()
   @IsString()

@@ -1,15 +1,21 @@
-import { IsISO8601, IsNotEmpty, IsOptional, IsString, MaxLength } from "class-validator";
+import { IsDateString, IsNotEmpty, IsOptional, IsString, Matches, MaxLength } from "class-validator";
 
 export class CreateBookingDto {
   @IsString()
   @IsNotEmpty()
   roomId: string;
 
-  @IsISO8601()
-  startAt: string;
+  @IsDateString()
+  startDate: string;
 
-  @IsISO8601()
-  endAt: string;
+  @IsDateString()
+  endDate: string;
+
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/)
+  startTime: string;
+
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/)
+  endTime: string;
 
   @IsOptional()
   @IsString()

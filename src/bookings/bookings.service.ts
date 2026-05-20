@@ -16,8 +16,8 @@ type BookingWithRelations = PrismaBooking & {
 
 @Injectable()
 export class BookingsService {
-  private readonly businessStartHour = 9;
-  private readonly businessEndHour = 20;
+  private readonly businessStartMinutes = 9 * 60;
+  private readonly businessEndMinutes = 20 * 60;
 
   constructor(private readonly prisma: PrismaService) {}
 
@@ -25,7 +25,7 @@ export class BookingsService {
     const bookings = await this.prisma.booking.findMany({
       where: includeInactive ? undefined : { isActive: true },
       include: { user: true, room: true },
-      orderBy: { startAt: "asc" }
+      orderBy: [{ startDate: "asc" }, { startTime: "asc" }]
     });
 
     return bookings.map((booking) => this.toBooking(booking));
@@ -45,18 +45,26 @@ export class BookingsService {
   }
 
   async create(createBookingDto: CreateBookingDto, currentUser: AuthUser): Promise<Booking> {
-    const startAt = this.parseDate(createBookingDto.startAt, "startAt");
-    const endAt = this.parseDate(createBookingDto.endAt, "endAt");
+    const startDate = this.parseDateOnly(createBookingDto.startDate, "startDate");
+    const endDate = this.parseDateOnly(createBookingDto.endDate, "endDate");
 
-    this.validateBookingTime(startAt, endAt);
+    this.validateBookingRange(startDate, endDate, createBookingDto.startTime, createBookingDto.endTime);
     await this.ensureActiveRoomExists(createBookingDto.roomId);
-    await this.ensureRoomIsAvailable(createBookingDto.roomId, startAt, endAt);
+    await this.ensureRoomIsAvailable(
+      createBookingDto.roomId,
+      startDate,
+      endDate,
+      createBookingDto.startTime,
+      createBookingDto.endTime
+    );
 
     const booking = await this.prisma.booking.create({
       data: {
         title: createBookingDto.title,
-        startAt,
-        endAt,
+        startDate,
+        endDate,
+        startTime: createBookingDto.startTime,
+        endTime: createBookingDto.endTime,
         roomId: createBookingDto.roomId,
         userId: currentUser.id
       },
@@ -70,20 +78,26 @@ export class BookingsService {
     const booking = await this.findBookingById(id);
     this.ensureCanManageBooking(booking, currentUser);
 
-    const startAt = updateBookingDto.startAt ? this.parseDate(updateBookingDto.startAt, "startAt") : booking.startAt;
-    const endAt = updateBookingDto.endAt ? this.parseDate(updateBookingDto.endAt, "endAt") : booking.endAt;
+    const startDate = updateBookingDto.startDate
+      ? this.parseDateOnly(updateBookingDto.startDate, "startDate")
+      : booking.startDate;
+    const endDate = updateBookingDto.endDate ? this.parseDateOnly(updateBookingDto.endDate, "endDate") : booking.endDate;
+    const startTime = updateBookingDto.startTime ?? booking.startTime;
+    const endTime = updateBookingDto.endTime ?? booking.endTime;
     const roomId = updateBookingDto.roomId ?? booking.roomId;
 
-    this.validateBookingTime(startAt, endAt);
+    this.validateBookingRange(startDate, endDate, startTime, endTime);
     await this.ensureActiveRoomExists(roomId);
-    await this.ensureRoomIsAvailable(roomId, startAt, endAt, id);
+    await this.ensureRoomIsAvailable(roomId, startDate, endDate, startTime, endTime, id);
 
     const updatedBooking = await this.prisma.booking.update({
       where: { id },
       data: {
         title: updateBookingDto.title,
-        startAt,
-        endAt,
+        startDate,
+        endDate,
+        startTime,
+        endTime,
         roomId,
         ...(updateBookingDto.isActive !== undefined ? { isActive: updateBookingDto.isActive } : {})
       },
@@ -116,8 +130,12 @@ export class BookingsService {
     }
   }
 
-  private parseDate(value: string, fieldName: string): Date {
-    const date = new Date(value);
+  private parseDateOnly(value: string, fieldName: string): Date {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      throw new BadRequestException(`${fieldName} must use YYYY-MM-DD format`);
+    }
+
+    const date = new Date(`${value}T00:00:00.000Z`);
 
     if (Number.isNaN(date.getTime())) {
       throw new BadRequestException(`${fieldName} must be a valid date`);
@@ -126,33 +144,26 @@ export class BookingsService {
     return date;
   }
 
-  private validateBookingTime(startAt: Date, endAt: Date): void {
-    if (startAt >= endAt) {
-      throw new BadRequestException("startAt must be before endAt");
+  private validateBookingRange(startDate: Date, endDate: Date, startTime: string, endTime: string): void {
+    if (startDate > endDate) {
+      throw new BadRequestException("startDate must be before or equal to endDate");
     }
 
-    if (!this.isSameLocalDate(startAt, endAt)) {
-      throw new BadRequestException("Booking must start and end on the same date");
+    const startMinutes = this.timeToMinutes(startTime);
+    const endMinutes = this.timeToMinutes(endTime);
+
+    if (startMinutes >= endMinutes) {
+      throw new BadRequestException("startTime must be before endTime");
     }
 
-    if (!this.isInsideBusinessHours(startAt, endAt)) {
+    if (startMinutes < this.businessStartMinutes || endMinutes > this.businessEndMinutes) {
       throw new BadRequestException("Booking time must be between 09:00 and 20:00");
     }
   }
 
-  private isSameLocalDate(startAt: Date, endAt: Date): boolean {
-    return (
-      startAt.getFullYear() === endAt.getFullYear() &&
-      startAt.getMonth() === endAt.getMonth() &&
-      startAt.getDate() === endAt.getDate()
-    );
-  }
-
-  private isInsideBusinessHours(startAt: Date, endAt: Date): boolean {
-    const startMinutes = startAt.getHours() * 60 + startAt.getMinutes();
-    const endMinutes = endAt.getHours() * 60 + endAt.getMinutes();
-
-    return startMinutes >= this.businessStartHour * 60 && endMinutes <= this.businessEndHour * 60;
+  private timeToMinutes(value: string): number {
+    const [hours, minutes] = value.split(":").map(Number);
+    return hours * 60 + minutes;
   }
 
   private async ensureActiveRoomExists(roomId: string): Promise<void> {
@@ -166,20 +177,29 @@ export class BookingsService {
     }
   }
 
-  private async ensureRoomIsAvailable(roomId: string, startAt: Date, endAt: Date, excludeBookingId?: string): Promise<void> {
+  private async ensureRoomIsAvailable(
+    roomId: string,
+    startDate: Date,
+    endDate: Date,
+    startTime: string,
+    endTime: string,
+    excludeBookingId?: string
+  ): Promise<void> {
     const overlappingBooking = await this.prisma.booking.findFirst({
       where: {
         roomId,
         isActive: true,
         ...(excludeBookingId ? { id: { not: excludeBookingId } } : {}),
-        startAt: { lt: endAt },
-        endAt: { gt: startAt }
+        startDate: { lte: endDate },
+        endDate: { gte: startDate },
+        startTime: { lt: endTime },
+        endTime: { gt: startTime }
       },
       select: { id: true }
     });
 
     if (overlappingBooking) {
-      throw new ConflictException("Room is already booked for this time");
+      throw new ConflictException("Room is already booked for this date and time");
     }
   }
 
@@ -187,8 +207,10 @@ export class BookingsService {
     return {
       id: booking.id,
       title: booking.title ?? undefined,
-      startAt: booking.startAt,
-      endAt: booking.endAt,
+      startDate: booking.startDate,
+      endDate: booking.endDate,
+      startTime: booking.startTime,
+      endTime: booking.endTime,
       isActive: booking.isActive,
       createdAt: booking.createdAt,
       updatedAt: booking.updatedAt,

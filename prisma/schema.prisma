@@ -40,8 +40,10 @@ model Room {
 model Booking {
   id        String   @id @default(cuid())
   title     String?
-  startAt   DateTime
-  endAt     DateTime
+  startDate DateTime @db.Date
+  endDate   DateTime @db.Date
+  startTime String   @db.VarChar(5)
+  endTime   String   @db.VarChar(5)
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -50,6 +52,6 @@ model Booking {
   user      User     @relation(fields: [userId], references: [id])
   room      Room     @relation(fields: [roomId], references: [id])
 
-  @@index([roomId, startAt, endAt])
+  @@index([roomId, startDate, endDate, startTime, endTime])
   @@index([userId])
 }
