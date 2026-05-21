@@ -81,10 +81,14 @@ export class BookingsService {
     const startTime = updateBookingDto.startTime ?? booking.startTime;
     const endTime = updateBookingDto.endTime ?? booking.endTime;
     const roomId = updateBookingDto.roomId ?? booking.roomId;
+    const nextStatus = updateBookingDto.status ?? booking.status;
 
-    this.validateBookingRange(startDate, endDate, startTime, endTime);
-    await this.ensureActiveRoomExists(roomId);
-    if ((updateBookingDto.status ?? booking.status) === BookingStatus.APPROVED) {
+    if (nextStatus !== BookingStatus.REJECTED) {
+      this.validateBookingRange(startDate, endDate, startTime, endTime);
+      await this.ensureActiveRoomExists(roomId);
+    }
+
+    if (nextStatus === BookingStatus.APPROVED) {
       await this.ensureRoomIsAvailable(roomId, startDate, endDate, startTime, endTime, id);
     }
 
