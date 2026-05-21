@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { BookingStatus } from "@prisma/client";
 import type { Booking as PrismaBooking, Room as PrismaRoom, User as PrismaUser } from "@prisma/client";
 import { AuthUser } from "../auth/auth-user";
 import { PrismaService } from "../prisma/prisma.service";
@@ -50,13 +51,7 @@ export class BookingsService {
 
     this.validateBookingRange(startDate, endDate, createBookingDto.startTime, createBookingDto.endTime);
     await this.ensureActiveRoomExists(createBookingDto.roomId);
-    await this.ensureRoomIsAvailable(
-      createBookingDto.roomId,
-      startDate,
-      endDate,
-      createBookingDto.startTime,
-      createBookingDto.endTime
-    );
+    await this.ensureRoomIsAvailable(createBookingDto.roomId, startDate, endDate, createBookingDto.startTime, createBookingDto.endTime);
 
     const booking = await this.prisma.booking.create({
       data: {
@@ -77,6 +72,7 @@ export class BookingsService {
   async update(id: string, updateBookingDto: UpdateBookingDto, currentUser: AuthUser): Promise<Booking> {
     const booking = await this.findBookingById(id);
     this.ensureCanManageBooking(booking, currentUser);
+    this.ensureCanChangeStatus(updateBookingDto, currentUser);
 
     const startDate = updateBookingDto.startDate
       ? this.parseDateOnly(updateBookingDto.startDate, "startDate")
@@ -88,7 +84,9 @@ export class BookingsService {
 
     this.validateBookingRange(startDate, endDate, startTime, endTime);
     await this.ensureActiveRoomExists(roomId);
-    await this.ensureRoomIsAvailable(roomId, startDate, endDate, startTime, endTime, id);
+    if ((updateBookingDto.status ?? booking.status) === BookingStatus.APPROVED) {
+      await this.ensureRoomIsAvailable(roomId, startDate, endDate, startTime, endTime, id);
+    }
 
     const updatedBooking = await this.prisma.booking.update({
       where: { id },
@@ -99,6 +97,7 @@ export class BookingsService {
         startTime,
         endTime,
         roomId,
+        ...(updateBookingDto.status ? { status: updateBookingDto.status } : {}),
         ...(updateBookingDto.isActive !== undefined ? { isActive: updateBookingDto.isActive } : {})
       },
       include: { user: true, room: true }
@@ -127,6 +126,12 @@ export class BookingsService {
 
     if (!isAdmin && !isOwner) {
       throw new ForbiddenException("You can update only your own booking");
+    }
+  }
+
+  private ensureCanChangeStatus(updateBookingDto: UpdateBookingDto, currentUser: AuthUser): void {
+    if (updateBookingDto.status && currentUser.role !== UserRole.ADMIN) {
+      throw new ForbiddenException("Only admin users can update booking status");
     }
   }
 
@@ -190,6 +195,7 @@ export class BookingsService {
         roomId,
         isActive: true,
         ...(excludeBookingId ? { id: { not: excludeBookingId } } : {}),
+        status: BookingStatus.APPROVED,
         startDate: { lte: endDate },
         endDate: { gte: startDate },
         startTime: { lt: endTime },
@@ -211,6 +217,7 @@ export class BookingsService {
       endDate: booking.endDate,
       startTime: booking.startTime,
       endTime: booking.endTime,
+      status: booking.status,
       isActive: booking.isActive,
       createdAt: booking.createdAt,
       updatedAt: booking.updatedAt,

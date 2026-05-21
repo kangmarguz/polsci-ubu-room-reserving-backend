@@ -1,4 +1,5 @@
-import { IsBoolean, IsDateString, IsOptional, IsString, Matches, MaxLength } from "class-validator";
+import { BookingStatus } from "@prisma/client";
+import { IsBoolean, IsDateString, IsEnum, IsOptional, IsString, Matches, MaxLength } from "class-validator";
 
 export class UpdateBookingDto {
   @IsOptional()
@@ -29,4 +30,8 @@ export class UpdateBookingDto {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+
+  @IsOptional()
+  @IsEnum(BookingStatus)
+  status?: BookingStatus;
 }

@@ -1,4 +1,8 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from "@nestjs/common";
+import { Body, Controller, Delete, ForbiddenException, Get, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
+import { AuthUser } from "../auth/auth-user";
+import { CurrentUser } from "../auth/current-user.decorator";
+import { JwtAuthGuard } from "../auth/jwt-auth.guard";
+import { UserRole } from "../users/user-role.enum";
 import { CreateRoomDto } from "./dto/create-room.dto";
 import { UpdateRoomDto } from "./dto/update-room.dto";
 import { Room } from "./room.entity";
@@ -19,17 +23,29 @@ export class RoomsController {
   }
 
   @Post()
-  create(@Body() createRoomDto: CreateRoomDto): Promise<Room> {
+  @UseGuards(JwtAuthGuard)
+  create(@Body() createRoomDto: CreateRoomDto, @CurrentUser() currentUser: AuthUser): Promise<Room> {
+    this.ensureAdmin(currentUser);
     return this.roomsService.create(createRoomDto);
   }
 
   @Patch(":id")
-  update(@Param("id") id: string, @Body() updateRoomDto: UpdateRoomDto): Promise<Room> {
+  @UseGuards(JwtAuthGuard)
+  update(@Param("id") id: string, @Body() updateRoomDto: UpdateRoomDto, @CurrentUser() currentUser: AuthUser): Promise<Room> {
+    this.ensureAdmin(currentUser);
     return this.roomsService.update(id, updateRoomDto);
   }
 
   @Delete(":id")
-  remove(@Param("id") id: string): Promise<Room> {
+  @UseGuards(JwtAuthGuard)
+  remove(@Param("id") id: string, @CurrentUser() currentUser: AuthUser): Promise<Room> {
+    this.ensureAdmin(currentUser);
     return this.roomsService.remove(id);
+  }
+
+  private ensureAdmin(currentUser: AuthUser): void {
+    if (currentUser.role !== UserRole.ADMIN) {
+      throw new ForbiddenException("Only admin users can manage rooms");
+    }
   }
 }

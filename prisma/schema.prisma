@@ -12,6 +12,12 @@ enum UserRole {
   USER
 }
 
+enum BookingStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 model User {
   id           String   @id @default(cuid())
   name         String
@@ -44,6 +50,7 @@ model Booking {
   endDate   DateTime @db.Date
   startTime String   @db.VarChar(5)
   endTime   String   @db.VarChar(5)
+  status    BookingStatus @default(PENDING)
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

@@ -1,6 +1,8 @@
 import { PublicUser } from "../users/user.entity";
 import { Room } from "../rooms/room.entity";
 
+export type BookingStatus = "PENDING" | "APPROVED" | "REJECTED";
+
 export interface Booking {
   id: string;
   title?: string;
@@ -8,6 +10,7 @@ export interface Booking {
   endDate: Date;
   startTime: string;
   endTime: string;
+  status: BookingStatus;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
