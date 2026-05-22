@@ -53,6 +53,10 @@ export class UsersController {
       throw new ForbiddenException("Only admin users can update active status");
     }
 
+    if (!isAdmin && updateUserDto.resetPasswordToDefault !== undefined) {
+      throw new ForbiddenException("Only admin users can reset password");
+    }
+
     return this.usersService.update(id, updateUserDto);
   }
 

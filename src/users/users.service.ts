@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, Injectable, NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { Prisma, UserRole as PrismaUserRole } from "@prisma/client";
 import * as bcrypt from "bcryptjs";
 import { PrismaService } from "../prisma/prisma.service";
@@ -36,7 +36,8 @@ export class UsersService {
       select: {
         id: true,
         email: true,
-        role: true
+        role: true,
+        mustChangePassword: true
       }
     });
 
@@ -62,7 +63,11 @@ export class UsersService {
   }
 
   async update(id: string, updateUserDto: UpdateUserDto): Promise<PublicUser> {
-    const { password, ...userUpdates } = updateUserDto;
+    const { oldPassword, password, resetPasswordToDefault, ...userUpdates } = updateUserDto;
+
+    if (password) {
+      await this.ensureOldPasswordIsCorrect(id, oldPassword);
+    }
 
     try {
       const user = await this.prisma.user.update({
@@ -70,7 +75,8 @@ export class UsersService {
         data: {
           ...userUpdates,
           ...(userUpdates.role ? { role: userUpdates.role as PrismaUserRole } : {}),
-          ...(password ? { passwordHash: await bcrypt.hash(password, 10) } : {})
+          ...(password ? { mustChangePassword: false, passwordHash: await bcrypt.hash(password, 10) } : {}),
+          ...(resetPasswordToDefault ? { mustChangePassword: true, passwordHash: await bcrypt.hash("123456", 10) } : {})
         }
       });
 
@@ -84,6 +90,19 @@ export class UsersService {
 
   remove(id: string): Promise<PublicUser> {
     return this.update(id, { isActive: false });
+  }
+
+  private async ensureOldPasswordIsCorrect(id: string, oldPassword?: string): Promise<void> {
+    if (!oldPassword) {
+      throw new BadRequestException("oldPassword is required to change password");
+    }
+
+    const user = await this.findUserById(id);
+    const passwordMatches = await bcrypt.compare(oldPassword, user.passwordHash);
+
+    if (!passwordMatches) {
+      throw new UnauthorizedException("Old password is incorrect");
+    }
   }
 
   private async findUserById(id: string): Promise<User> {
@@ -103,6 +122,7 @@ export class UsersService {
       email: user.email,
       role: user.role,
       isActive: user.isActive,
+      mustChangePassword: user.mustChangePassword,
       createdAt: user.createdAt,
       updatedAt: user.updatedAt
     };

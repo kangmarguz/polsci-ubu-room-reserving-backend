@@ -14,6 +14,11 @@ export class UpdateUserDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(72)
+  oldPassword?: string;
+
+  @IsOptional()
+  @IsString()
   @MinLength(8)
   @MaxLength(72)
   password?: string;
@@ -25,4 +30,8 @@ export class UpdateUserDto {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  resetPasswordToDefault?: boolean;
 }

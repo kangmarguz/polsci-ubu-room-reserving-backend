@@ -7,6 +7,7 @@ export interface User {
   passwordHash: string;
   role: UserRole;
   isActive: boolean;
+  mustChangePassword: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
