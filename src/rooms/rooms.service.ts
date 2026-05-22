@@ -68,8 +68,18 @@ export class RoomsService {
     }
   }
 
-  remove(id: string): Promise<Room> {
-    return this.update(id, { isActive: false });
+  async remove(id: string): Promise<Room> {
+    try {
+      const [, room] = await this.prisma.$transaction([
+        this.prisma.booking.deleteMany({ where: { roomId: id } }),
+        this.prisma.room.delete({ where: { id } })
+      ]);
+
+      return this.toRoom(room);
+    } catch (error) {
+      this.handlePrismaNotFound(error, `Room ${id} was not found`);
+      throw error;
+    }
   }
 
   private toRoom(room: PrismaRoom): Room {
