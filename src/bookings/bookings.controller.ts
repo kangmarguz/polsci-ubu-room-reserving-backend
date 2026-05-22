@@ -12,8 +12,16 @@ export class BookingsController {
   constructor(private readonly bookingsService: BookingsService) {}
 
   @Get()
-  findAll(@Query("includeInactive") includeInactive?: string): Promise<Booking[]> {
-    return this.bookingsService.findAll(includeInactive === "true");
+  findAll(
+    @Query("includeInactive") includeInactive?: string,
+    @Query("startDate") startDate?: string,
+    @Query("endDate") endDate?: string
+  ): Promise<Booking[]> {
+    return this.bookingsService.findAll({
+      endDate,
+      includeInactive: includeInactive === "true",
+      startDate
+    });
   }
 
   @Get(":id")

@@ -15,6 +15,12 @@ type BookingWithRelations = PrismaBooking & {
   room?: PrismaRoom;
 };
 
+type BookingFindAllOptions = {
+  includeInactive?: boolean;
+  startDate?: string;
+  endDate?: string;
+};
+
 @Injectable()
 export class BookingsService {
   private readonly businessStartMinutes = 9 * 60;
@@ -22,9 +28,20 @@ export class BookingsService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  async findAll(includeInactive = false): Promise<Booking[]> {
+  async findAll(options: BookingFindAllOptions = {}): Promise<Booking[]> {
+    const startDate = options.startDate ? this.parseDateOnly(options.startDate, "startDate") : undefined;
+    const endDate = options.endDate ? this.parseDateOnly(options.endDate, "endDate") : undefined;
+
+    if (startDate && endDate && startDate > endDate) {
+      throw new BadRequestException("startDate must be before or equal to endDate");
+    }
+
     const bookings = await this.prisma.booking.findMany({
-      where: includeInactive ? undefined : { isActive: true },
+      where: {
+        ...(options.includeInactive ? {} : { isActive: true }),
+        ...(startDate ? { endDate: { gte: startDate } } : {}),
+        ...(endDate ? { startDate: { lte: endDate } } : {})
+      },
       include: { user: true, room: true },
       orderBy: [{ startDate: "asc" }, { startTime: "asc" }]
     });
