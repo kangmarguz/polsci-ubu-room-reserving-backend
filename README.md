@@ -1,4 +1,4 @@
-# Booking Room (vibe-workshop)
+git # Booking Room (vibe-workshop)
 
 A simple NestJS-based API for room booking used in the vibe-workshop exercises. It provides authentication, room management, bookings, and user management backed by Prisma.
 
