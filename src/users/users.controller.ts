@@ -13,12 +13,16 @@ export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
   @Get()
-  findAll(@Query("includeInactive") includeInactive?: string): Promise<PublicUser[]> {
+  @UseGuards(JwtAuthGuard)
+  findAll(@Query("includeInactive") includeInactive: string | undefined, @CurrentUser() currentUser: AuthUser): Promise<PublicUser[]> {
+    this.ensureAdmin(currentUser);
     return this.usersService.findAll(includeInactive === "true");
   }
 
   @Get(":id")
-  findOne(@Param("id") id: string): Promise<PublicUser> {
+  @UseGuards(JwtAuthGuard)
+  findOne(@Param("id") id: string, @CurrentUser() currentUser: AuthUser): Promise<PublicUser> {
+    this.ensureCanReadUser(id, currentUser);
     return this.usersService.findOne(id);
   }
 
@@ -53,7 +57,24 @@ export class UsersController {
   }
 
   @Delete(":id")
-  remove(@Param("id") id: string): Promise<PublicUser> {
+  @UseGuards(JwtAuthGuard)
+  remove(@Param("id") id: string, @CurrentUser() currentUser: AuthUser): Promise<PublicUser> {
+    this.ensureAdmin(currentUser);
     return this.usersService.remove(id);
+  }
+
+  private ensureAdmin(currentUser: AuthUser): void {
+    if (currentUser.role !== UserRole.ADMIN) {
+      throw new ForbiddenException("Only admin users can manage users");
+    }
+  }
+
+  private ensureCanReadUser(id: string, currentUser: AuthUser): void {
+    const isAdmin = currentUser.role === UserRole.ADMIN;
+    const isOwner = currentUser.id === id;
+
+    if (!isAdmin && !isOwner) {
+      throw new ForbiddenException("You can view only your own user");
+    }
   }
 }
